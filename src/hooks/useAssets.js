@@ -30,7 +30,6 @@ export function useAssets(currentUser) {
         user: equipo.UserID,
         type: equipo.type,
         analyst: equipo.analista ? equipo.analista.name : "Sin Asignar",
-        status: "Operational",
         vulnerabilities: equipo.vulnerabilidades
           ? equipo.vulnerabilidades?.map((v) => {
               const detectada = v.EquipoVulnerabilidad?.fechaDetectada;

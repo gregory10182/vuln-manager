@@ -1,12 +1,48 @@
+@import "@fontsource-variable/atkinson-hyperlegible-next";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid #3b82f6;
-  outline-offset: 1px;
+@layer base {
+  body {
+    @apply bg-fondo text-tinta font-sans antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 3px solid #f4b61a;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #10292f;
+  }
+}
+
+@layer components {
+  .boton {
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45;
+  }
+  .boton-principal {
+    @apply boton bg-petroleo text-white hover:bg-petroleo-oscuro;
+  }
+  .boton-secundario {
+    @apply boton border border-petroleo/40 bg-white text-petroleo hover:bg-petroleo-claro;
+  }
+  .enlace {
+    @apply font-semibold text-petroleo underline decoration-petroleo/40 underline-offset-4 hover:decoration-petroleo;
+  }
+  .campo {
+    @apply rounded-md border border-tinta/35 bg-white px-3 py-2.5 text-tinta placeholder:text-tinta-suave;
+  }
+  .casilla {
+    @apply h-[18px] w-[18px] shrink-0 accent-petroleo;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
 }

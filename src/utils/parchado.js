@@ -5,6 +5,10 @@ export const hoyLocal = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
+export const num = (n) => n.toLocaleString("es-CL");
+
+export const equiposTexto = (n) => `${num(n)} ${n === 1 ? "equipo" : "equipos"}`;
+
 export const formatDia = (iso) => {
   if (!iso) return "";
   const [y, m, d] = iso.substring(0, 10).split("-");
@@ -145,4 +149,18 @@ export function interpretarResultados({ textoBien, textoError, equipos }) {
     desconocidos: [...desconocidos],
     repetidos: [...repetidos.values()],
   };
+}
+
+// Combina las listas pegadas con lo marcado a mano; la marca manual manda.
+export function combinarResultados({ leido, marcas, motivo, restoBien, enCurso }) {
+  const resultados = new Map();
+  leido.bien.forEach((id) => resultados.set(id, { ok: true, mensaje: "" }));
+  leido.errores.forEach((e) =>
+    resultados.set(e.equipoId, { ok: false, mensaje: e.mensaje || motivo.trim() })
+  );
+  enCurso.forEach(({ id }) => {
+    if (marcas[id]) resultados.set(id, { ...marcas[id], mensaje: marcas[id].mensaje || motivo.trim() });
+    else if (restoBien && !resultados.has(id)) resultados.set(id, { ok: true, mensaje: "" });
+  });
+  return resultados;
 }
