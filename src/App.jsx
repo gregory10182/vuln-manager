@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Aviso } from "./components/Aviso.jsx";
 import { Encabezado } from "./components/Encabezado.jsx";
 import { Ingreso } from "./views/ingreso.jsx";
-import { Hoy } from "./views/hoy.jsx";
-import { Producto } from "./views/producto.jsx";
+import { Mesa } from "./views/mesa.jsx";
 import { Equipos } from "./views/equipos.jsx";
 import { Equipo } from "./views/equipo.jsx";
 import { Historial } from "./views/historial.jsx";
@@ -107,7 +106,7 @@ export default function App() {
     );
   }
 
-  const producto = seccion === "parchado" ? productos.find((p) => p.nombre === detalle) : null;
+  const enMesa = !["equipos", "historial"].includes(seccion) && !(seccion === "analistas" && !isAnalyst);
 
   const contenido = () => {
     if (isLoading) return <p className="text-lg">Leyendo equipos…</p>;
@@ -120,23 +119,6 @@ export default function App() {
             Volver a intentar
           </button>
         </div>
-      );
-    }
-    if (producto) {
-      return (
-        <Producto
-          key={producto.nombre}
-          producto={producto}
-          analistaId={currentUser.id}
-          soloLectura={!isAnalyst}
-          borrador={borradores[producto.nombre]}
-          setBorrador={(cambio) =>
-            setBorradores((prev) => ({ ...prev, [producto.nombre]: cambio(prev[producto.nombre]) }))
-          }
-          onRecargar={refetch}
-          avisar={showNotification}
-          onVolver={() => irA("hoy")}
-        />
       );
     }
     if (seccion === "equipos" && detalle) {
@@ -179,42 +161,49 @@ export default function App() {
         />
       );
     }
-    return (
-      <Hoy
-        productos={productos}
-        criticasAtrasadas={criticasAtrasadas}
-        isAnalyst={isAnalyst}
-        analistas={nombresAnalistas}
-        analista={analista}
-        onAnalista={setAnalista}
-        updatedAt={updatedAt}
-        onActualizar={actualizar}
-        onAbrir={(nombre) => irA("parchado", nombre)}
-      />
-    );
+    return null;
   };
 
+  const sinDatos = isLoading || (error && assets.length === 0);
+
   return (
-    <div className="min-h-screen">
+    <div className={`flex min-h-screen flex-col ${enMesa ? "lg:h-screen" : ""}`}>
       <Encabezado
         usuario={currentUser}
         isAnalyst={isAnalyst}
-        seccion={seccion}
+        seccion={enMesa ? "hoy" : seccion}
         onNavegar={(s) => irA(s)}
         onSalir={salir}
       />
-      {alcance && ["hoy", "parchado"].includes(seccion) && (
-        <div className="bg-curso-claro">
-          <p className="mx-auto max-w-7xl px-4 py-3 md:px-8">
-            Solo ves los parches de {equiposTexto(alcance.size)} que elegiste.{" "}
-            <button onClick={() => setAlcance(null)} className="enlace">
-              Ver todos
-            </button>
-          </p>
-        </div>
+      {alcance && enMesa && (
+        <p className="shrink-0 bg-curso-claro px-4 py-2 lg:px-6">
+          Solo ves los parches de {equiposTexto(alcance.size)} que elegiste.{" "}
+          <button onClick={() => setAlcance(null)} className="enlace">
+            Ver todos
+          </button>
+        </p>
       )}
-      <main className="mx-auto max-w-7xl px-4 pb-24 pt-8 md:px-8">{contenido()}</main>
-      <Aviso message={notification.message} type={notification.type} onClose={clearNotification} />
+      {enMesa && !sinDatos ? (
+        <Mesa
+          productos={productos}
+          atrasadas={criticasAtrasadas}
+          currentUser={currentUser}
+          isAnalyst={isAnalyst}
+          analistas={nombresAnalistas}
+          analista={analista}
+          onAnalista={setAnalista}
+          updatedAt={updatedAt}
+          onRecargar={refetch}
+          avisar={showNotification}
+          elegido={detalle}
+          onElegir={(nombre) => (nombre ? irA("hoy", nombre) : irA("hoy"))}
+          borradores={borradores}
+          setBorradores={setBorradores}
+        />
+      ) : (
+        <main className="w-full px-4 pb-24 pt-6 lg:px-6">{contenido()}</main>
+      )}
+      <Aviso {...notification} onClose={clearNotification} />
     </div>
   );
 }

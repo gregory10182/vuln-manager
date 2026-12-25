@@ -6,7 +6,7 @@ export const Barra = ({ conteo, maximo }) => (
   <span
     role="img"
     aria-label={ETAPAS.map(({ estado, label }) => `${label}: ${conteo[estado]}`).join(", ")}
-    className="flex h-5 min-w-3 overflow-hidden rounded-sm"
+    className="flex h-2.5 min-w-2 overflow-hidden rounded-sm"
     style={{ width: `${maximo ? (conteo.total / maximo) * 100 : 0}%` }}
   >
     {ETAPAS.map(({ estado, color }) => (

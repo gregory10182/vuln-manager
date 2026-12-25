@@ -66,10 +66,18 @@ export const STATUS_LABEL = {
 
 // Orden en que avanza un equipo durante el día.
 export const ETAPAS = [
-  { estado: PATCH_STATE.PENDING, label: "Por tomar", color: "bg-pendiente", bloque: "bg-pendiente text-tinta" },
-  { estado: PATCH_STATE.IN_PROGRESS, label: "En curso", color: "bg-curso", bloque: "bg-curso text-tinta" },
-  { estado: PATCH_STATE.ERROR, label: "Con error", color: "bg-fallo", bloque: "bg-fallo text-white" },
-  { estado: PATCH_STATE.PATCHED, label: "Parchados hoy", color: "bg-bien", bloque: "bg-bien text-white" },
+  { estado: PATCH_STATE.PENDING, label: "Pendientes", color: "bg-pendiente" },
+  { estado: PATCH_STATE.IN_PROGRESS, label: "En curso", color: "bg-curso" },
+  { estado: PATCH_STATE.ERROR, label: "Con error", color: "bg-fallo" },
+  { estado: PATCH_STATE.PATCHED, label: "Bien hoy", color: "bg-bien" },
 ];
+
+export const FORMATOS_COPIA = [
+  { id: "nombre", label: "Nombres", valor: (e) => e.name },
+  { id: "ip", label: "IP", valor: (e) => e.ip },
+  { id: "ambos", label: "Nombre e IP", valor: (e) => `${e.name}\t${e.ip}` },
+];
+
+export const TAMANOS_LOTE = [0, 50, 100, 250, 500, 1000];
 
 export const FILAS_POR_PAGINA = 100;

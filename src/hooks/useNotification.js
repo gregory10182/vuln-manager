@@ -7,13 +7,14 @@ export function useNotification() {
   });
   const timerRef = useRef(null);
 
-  const showNotification = useCallback(({ message, type }) => {
+  const showNotification = useCallback(({ message, type, accion = null }) => {
     if (timerRef.current) clearTimeout(timerRef.current);
 
-    setNotification({ message, type });
+    setNotification({ message, type, accion });
     timerRef.current = setTimeout(() => {
       setNotification({ message: null, type });
-    }, 3000);
+      // Con una acción disponible (Deshacer) se da más tiempo para usarla.
+    }, accion ? 10000 : 4000);
   }, []);
 
   const clearNotification = useCallback(() => {

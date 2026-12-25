@@ -7,6 +7,9 @@ import { copyText } from "../utils/clipboard.js";
 
 const colorRiesgo = (score) => (score > 70 ? "bg-fallo" : score > 30 ? "bg-curso" : "bg-bien");
 
+const productosAbiertos = (equipo) =>
+  [...new Set(equipo.vulnerabilities.filter((v) => OPEN_STATUSES.includes(v.status)).map((v) => v.product))].join(", ");
+
 export const Equipos = ({
   equipos,
   filtros,
@@ -104,7 +107,7 @@ export const Equipos = ({
         </p>
       ) : (
         <>
-          <div className="sticky top-0 z-10 mt-4 flex flex-wrap items-center gap-3 bg-fondo py-3">
+          <div className="sticky top-0 z-10 mt-4 flex flex-wrap items-center gap-3 bg-fondo py-2">
             <button
               onClick={() => onParchar(seleccionados.map((e) => e.id))}
               disabled={seleccionados.length === 0}
@@ -138,14 +141,14 @@ export const Equipos = ({
                 <th className="hidden py-2 pr-4 font-medium md:table-cell">IP</th>
                 <th className="hidden py-2 pr-4 font-medium lg:table-cell">Usuario</th>
                 {!isAnalyst && <th className="hidden py-2 pr-4 font-medium sm:table-cell">Analista</th>}
-                <th className="hidden py-2 pr-4 text-right font-medium sm:table-cell">Abiertas</th>
+                <th className="hidden py-2 pr-4 font-medium sm:table-cell">Vulnerable en</th>
                 <th className="py-2 font-medium">Riesgo</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-linea">
               {equipos.slice(0, visibles).map((e) => (
                 <tr key={e.id} className={seleccion.has(e.id) ? "bg-petroleo-claro" : ""}>
-                  <td className="py-3 pl-1">
+                  <td className="py-2 pl-1">
                     <input
                       type="checkbox"
                       className="casilla align-middle"
@@ -154,19 +157,17 @@ export const Equipos = ({
                       onChange={() => alternar(e.id)}
                     />
                   </td>
-                  <td className="py-3 pr-4">
+                  <td className="py-2 pr-4">
                     <button onClick={() => onAbrir(e.id)} className="enlace">
                       {e.name}
                     </button>
                     <p className="text-sm text-tinta-suave">{e.os}</p>
                   </td>
-                  <td className="hidden py-3 pr-4 md:table-cell">{e.ip}</td>
-                  <td className="hidden py-3 pr-4 lg:table-cell">{e.user}</td>
-                  {!isAnalyst && <td className="hidden py-3 pr-4 sm:table-cell">{e.analyst}</td>}
-                  <td className="hidden py-3 pr-4 text-right sm:table-cell">
-                    {e.vulnerabilities.filter((v) => OPEN_STATUSES.includes(v.status)).length}
-                  </td>
-                  <td className="py-3">
+                  <td className="hidden py-2 pr-4 md:table-cell">{e.ip}</td>
+                  <td className="hidden py-2 pr-4 lg:table-cell">{e.user}</td>
+                  {!isAnalyst && <td className="hidden py-2 pr-4 sm:table-cell">{e.analyst}</td>}
+                  <td className="hidden max-w-md py-2 pr-4 sm:table-cell">{productosAbiertos(e) || "Nada abierto"}</td>
+                  <td className="py-2">
                     <span className="flex items-center gap-2">
                       <span className="w-8 font-semibold">{e.riskScore}</span>
                       <span className="h-2 w-16 bg-pendiente">

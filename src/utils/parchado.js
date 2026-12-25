@@ -91,6 +91,42 @@ export function contarEstados(equipos) {
 
 export const estaListo = (conteo) => conteo[PATCH_STATE.PATCHED] === conteo.total;
 
+// Los que llevan más tiempo abiertos se copian primero.
+export const porAntiguedad = (a, b) => b.diasAbierto - a.diasAbierto || a.name.localeCompare(b.name);
+
+export const formatHora = (fecha) => {
+  const d = new Date(fecha);
+  const hora = d.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false });
+  if (d.toDateString() === new Date().toDateString()) return hora;
+  return `${d.toLocaleDateString("es-CL", { day: "numeric", month: "short" })}, ${hora}`;
+};
+
+// Cada copia pasa sus equipos a "en curso" a la misma hora, y eso identifica el lote.
+export function agruparLotes(enCurso) {
+  const lotes = new Map();
+  enCurso.forEach((e) => lotes.set(e.tomadoEn, (lotes.get(e.tomadoEn) || 0) + 1));
+  return [...lotes]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, cantidad], i) => ({ id, cantidad, nombre: `Lote ${i + 1}, ${formatHora(id)}` }));
+}
+
+const claveDia = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+// Resultados registrados por día, incluidos los días sin actividad.
+export function actividadPorDia(historial, dias = 14) {
+  const porDia = new Map();
+  for (let i = dias - 1; i >= 0; i -= 1) {
+    const fecha = new Date();
+    fecha.setDate(fecha.getDate() - i);
+    porDia.set(claveDia(fecha), { fecha, bien: 0, error: 0 });
+  }
+  historial.forEach((h) => {
+    const dia = porDia.get(claveDia(new Date(h.createdAt)));
+    if (dia) dia[h.tipo === "parchado" ? "bien" : "error"] += h.cantidad;
+  });
+  return [...porDia.values()];
+}
+
 // Busca equipos por nombre, nombre con dominio o IP, sin distinguir mayúsculas.
 const crearBuscador = (equipos) => {
   const porClave = new Map();
@@ -152,15 +188,20 @@ export function interpretarResultados({ textoBien, textoError, equipos }) {
 }
 
 // Combina las listas pegadas con lo marcado a mano; la marca manual manda.
-export function combinarResultados({ leido, marcas, motivo, restoBien, enCurso }) {
+// "resto" indica qué hacer con los que siguen en curso: "" nada, "todos" o el id de un lote.
+export function combinarResultados({ leido, marcas, motivo, resto, enCurso }) {
   const resultados = new Map();
   leido.bien.forEach((id) => resultados.set(id, { ok: true, mensaje: "" }));
   leido.errores.forEach((e) =>
     resultados.set(e.equipoId, { ok: false, mensaje: e.mensaje || motivo.trim() })
   );
-  enCurso.forEach(({ id }) => {
-    if (marcas[id]) resultados.set(id, { ...marcas[id], mensaje: marcas[id].mensaje || motivo.trim() });
-    else if (restoBien && !resultados.has(id)) resultados.set(id, { ok: true, mensaje: "" });
+  enCurso.forEach(({ id, tomadoEn }) => {
+    if (marcas[id]) {
+      const mensaje = marcas[id].ok ? "" : marcas[id].mensaje || motivo.trim();
+      resultados.set(id, { ok: marcas[id].ok, mensaje });
+    } else if (!resultados.has(id) && (resto === "todos" || resto === tomadoEn)) {
+      resultados.set(id, { ok: true, mensaje: "" });
+    }
   });
   return resultados;
 }
