@@ -38,9 +38,23 @@ export const CLOSED_STATUSES = [
   VULN_STATUS.CLOSED,
 ];
 
+export const PATCH_STATE = {
+  PENDING: "pendiente",
+  IN_PROGRESS: "enCurso",
+  ERROR: "error",
+  PATCHED: "parchado",
+};
+
+export const MOTIVOS_ERROR = [
+  "Equipo apagado o sin conexión",
+  "Acceso denegado",
+  "Falló la instalación",
+  "Sin espacio en disco",
+  "Requiere reinicio",
+];
+
 export const TABS = {
   DASHBOARD: "dashboard",
   INVENTORY: "inventory",
   VULNERABILITIES: "vulnerabilities",
-  ERRORES: "errores",
 };

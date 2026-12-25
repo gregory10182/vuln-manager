@@ -1,0 +1,112 @@
+import { OPEN_STATUSES, SEVERITY_WEIGHT, PATCH_STATE } from "../data/constants.js";
+
+export const hoyLocal = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+export const formatDia = (iso) => {
+  if (!iso) return "";
+  const [y, m, d] = iso.substring(0, 10).split("-");
+  return `${d}-${m}-${y}`;
+};
+
+const calcularEstado = ({ tomadoEn, error, lastPatched }, hoy) => {
+  if (tomadoEn) return PATCH_STATE.IN_PROGRESS;
+  if (error) return PATCH_STATE.ERROR;
+  if (lastPatched === hoy) return PATCH_STATE.PATCHED;
+  return PATCH_STATE.PENDING;
+};
+
+const extraerKbs = (nombre) => nombre.match(/KB\d+/gi) || [];
+
+// Agrupa los equipos por producto vulnerable. Un equipo aparece una sola vez por
+// producto aunque tenga varias vulnerabilidades abiertas de ese mismo producto.
+export function agruparPorProducto(assets, hoy = hoyLocal()) {
+  const productos = new Map();
+
+  assets.forEach((asset) => {
+    const abiertas = new Map();
+    asset.vulnerabilities
+      .filter((v) => OPEN_STATUSES.includes(v.status))
+      .forEach((v) => abiertas.set(v.product, [...(abiertas.get(v.product) || []), v]));
+
+    abiertas.forEach((vulns, nombre) => {
+      if (!productos.has(nombre)) {
+        productos.set(nombre, { nombre, kbs: new Set(), severity: null, diasAbierto: 0, equipos: [] });
+      }
+      const producto = productos.get(nombre);
+
+      vulns.forEach((v) => {
+        extraerKbs(v.name).forEach((kb) => producto.kbs.add(kb.toUpperCase()));
+        if ((SEVERITY_WEIGHT[v.severity] || 0) > (SEVERITY_WEIGHT[producto.severity] || 0)) {
+          producto.severity = v.severity;
+        }
+      });
+
+      const conError = vulns.find((v) => v.error);
+      const equipo = {
+        id: asset.id,
+        name: asset.name,
+        ip: asset.ip,
+        os: asset.os,
+        user: asset.user,
+        analyst: asset.analyst,
+        diasAbierto: Math.max(0, ...vulns.map((v) => v.diasAbierto ?? 0)),
+        // Si falta parchar alguna vulnerabilidad del producto, el equipo no está parchado.
+        lastPatched: vulns.map((v) => v.lastPatched || "").sort()[0] || null,
+        error: Boolean(conError),
+        errorDescription: conError?.errorDescription || null,
+        tomadoEn: asset.enCurso?.[nombre] || null,
+      };
+      equipo.estado = calcularEstado(equipo, hoy);
+
+      producto.equipos.push(equipo);
+      producto.diasAbierto = Math.max(producto.diasAbierto, equipo.diasAbierto);
+    });
+  });
+
+  return [...productos.values()]
+    .map((p) => ({ ...p, kbs: [...p.kbs], conteo: contarEstados(p.equipos) }))
+    .sort(
+      (a, b) =>
+        Number(estaListo(a.conteo)) - Number(estaListo(b.conteo)) ||
+        (SEVERITY_WEIGHT[b.severity] || 0) - (SEVERITY_WEIGHT[a.severity] || 0) ||
+        b.equipos.length - a.equipos.length ||
+        a.nombre.localeCompare(b.nombre)
+    );
+}
+
+export function contarEstados(equipos) {
+  const conteo = Object.fromEntries(Object.values(PATCH_STATE).map((e) => [e, 0]));
+  equipos.forEach((e) => {
+    conteo[e.estado] += 1;
+  });
+  return { ...conteo, total: equipos.length };
+}
+
+export const estaListo = (conteo) => conteo[PATCH_STATE.PATCHED] === conteo.total;
+
+// Reconoce una lista pegada (nombres, nombres con dominio o IPs) contra los equipos dados.
+export function reconocerEquipos(texto, equipos) {
+  const porClave = new Map();
+  equipos.forEach((e) => {
+    [e.name, e.ip].filter(Boolean).forEach((clave) => {
+      const k = clave.toLowerCase();
+      porClave.set(k, [...(porClave.get(k) || []), e.id]);
+    });
+  });
+
+  const ids = new Set();
+  const desconocidos = [];
+  const entradas = new Set(texto.split(/[\s,;]+/).filter(Boolean));
+  entradas.forEach((entrada) => {
+    const clave = entrada.toLowerCase();
+    const encontrados = porClave.get(clave) || porClave.get(clave.split(".")[0]);
+    // Una IP repetida en dos equipos es ambigua: mejor avisar que marcar el equivocado.
+    if (encontrados?.length === 1) ids.add(encontrados[0]);
+    else desconocidos.push(entrada);
+  });
+
+  return { ids: [...ids], desconocidos };
+}

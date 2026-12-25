@@ -14,7 +14,7 @@ const fmtDate = (iso) => {
   return `${d}-${m}-${y}`;
 };
 
-export const Details = ({ selectedAsset, setSelectedAsset }) => {
+export const Details = ({ selectedAsset, setSelectedAsset, onPatch }) => {
   return (
     <div className="animate-fade-in pb-8">
       <button
@@ -72,8 +72,11 @@ export const Details = ({ selectedAsset, setSelectedAsset }) => {
           <div className="bg-blue-600 text-white rounded-xl p-6 shadow-lg">
             <h3 className="font-bold text-lg mb-2">Acciones</h3>
             <div className="grid grid-cols-1 gap-3">
-              <button className="bg-blue-700 hover:bg-blue-800 py-2 rounded-lg text-sm font-medium transition-colors">
-                Registrar Parche
+              <button
+                onClick={onPatch}
+                className="bg-blue-700 hover:bg-blue-800 py-2 rounded-lg text-sm font-medium transition-colors"
+              >
+                Ver en Parchado
               </button>
               <button className="bg-white text-blue-700 hover:bg-gray-100 py-2 rounded-lg text-sm font-medium transition-colors">
                 Contactar Usuario

@@ -143,8 +143,8 @@ export const Inventory = ({
                     >
                       <option value="Todos">Todos</option>
                       {analystsList?.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
+                        <option key={opt.id} value={opt.name}>
+                          {opt.name}
                         </option>
                       ))}
                     </select>
@@ -334,7 +334,7 @@ export const Inventory = ({
               onClick={onBulkPatch}
               className="px-4 py-1.5 text-sm bg-white text-blue-600 hover:bg-blue-50 font-medium rounded-lg transition-colors"
             >
-              Parchar seleccionados
+              {isAnalyst ? "Parchar seleccionados" : "Ver parchado"}
             </button>
           </div>
         </div>

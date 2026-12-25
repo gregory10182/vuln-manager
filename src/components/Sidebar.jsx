@@ -3,7 +3,6 @@ import {
   LayoutDashboard,
   Monitor,
   ShieldAlert,
-  AlertTriangle,
   Clock,
   Users,
   LogOut,
@@ -71,20 +70,10 @@ export const Sidebar = ({
         />
         <SidebarItem
           icon={ShieldAlert}
-          label="Parchado Masivo"
+          label="Parchado"
           active={activeTab === "vulnerabilities" && !selectedAsset}
           onClick={() => {
             onTabChange("vulnerabilities");
-            setSelectedAsset(null);
-            setSidebarOpen(false);
-          }}
-        />
-        <SidebarItem
-          icon={AlertTriangle}
-          label="Reportar Errores"
-          active={activeTab === "errores" && !selectedAsset}
-          onClick={() => {
-            onTabChange("errores");
             setSelectedAsset(null);
             setSidebarOpen(false);
           }}

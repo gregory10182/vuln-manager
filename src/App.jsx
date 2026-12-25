@@ -9,7 +9,7 @@ import { Sidebar } from "./components/Sidebar.jsx";
 import { Dashboard } from "./views/dashboard.jsx";
 import { Inventory } from "./views/inventory.jsx";
 import { Details } from "./views/details.jsx";
-import { Parchados } from "./views/parchados.jsx";
+import { Parchado } from "./views/parchado.jsx";
 import { Historial } from "./views/historial.jsx";
 import { AnalistasView } from "./views/analistasView.jsx";
 import { Notification } from "./components/Notification";
@@ -32,14 +32,15 @@ export default function App() {
 
   const [historial, setHistorial] = useState([]);
   const [historialLoading, setHistorialLoading] = useState(false);
-  const [initialMachines, setInitialMachines] = useState("");
+  const [patchScope, setPatchScope] = useState(null);
+  const [marcas, setMarcas] = useState({});
 
   const fileInputRef = useRef(null);
 
   const { notification, showNotification, clearNotification } =
     useNotification();
 
-  const { assets, isLoading, error, refetch } = useAssets(currentUser);
+  const { assets, isLoading, error, updatedAt, refetch } = useAssets(currentUser);
 
   const { searchTerm, setSearchTerm, filters, setFilters, showFilters, setShowFilters, filteredAssets, resetFilters } =
     useFilters(assets, currentUser);
@@ -92,6 +93,7 @@ export default function App() {
     setActiveTab(tab);
     setSelectedAsset(null);
     setSelectedAssetIds(new Set());
+    setPatchScope(null);
     if (tab === "historial") {
       fetchHistorial();
     }
@@ -107,21 +109,10 @@ export default function App() {
     });
   };
 
-  const handleOperationComplete = () => {
-    refetch();
-    showNotification({
-      message: "Datos actualizados correctamente.",
-      type: "success",
-    });
-  };
-
-  const handleBulkPatch = () => {
-    const machines = filteredAssets
-      .filter((a) => selectedAssetIds.has(a.id))
-      .map((a) => a.name)
-      .join("\n");
-    setInitialMachines(machines);
+  const openPatching = (assetIds) => {
+    setPatchScope(new Set(assetIds));
     setSelectedAssetIds(new Set());
+    setSelectedAsset(null);
     setActiveTab("vulnerabilities");
   };
 
@@ -195,9 +186,7 @@ export default function App() {
                 : activeTab === "dashboard"
                 ? "Dashboard"
                 : activeTab === "vulnerabilities"
-                ? "Parchado Masivo"
-                : activeTab === "errores"
-                ? "Reportar Errores"
+                ? "Parchado"
                 : activeTab === "historial"
                 ? "Historial"
                 : activeTab === "analistas"
@@ -257,27 +246,22 @@ export default function App() {
               analystsList={analystsList}
               selectedAssetIds={selectedAssetIds}
               setSelectedAssetIds={setSelectedAssetIds}
-              onBulkPatch={handleBulkPatch}
+              onBulkPatch={() => openPatching(selectedAssetIds)}
             />
           )}
 
           {activeTab === "vulnerabilities" && !selectedAsset && (
-            <Parchados
+            <Parchado
+              assets={assets}
               currentUser={currentUser}
-              activeTab={activeTab}
-              onComplete={handleOperationComplete}
-              initialMachines={initialMachines}
-              onMachinesConsumed={() => setInitialMachines("")}
-            />
-          )}
-
-          {activeTab === "errores" && !selectedAsset && (
-            <Parchados
-              currentUser={currentUser}
-              activeTab={activeTab}
-              onComplete={handleOperationComplete}
-              initialMachines={initialMachines}
-              onMachinesConsumed={() => setInitialMachines("")}
+              isAnalyst={isAnalyst}
+              updatedAt={updatedAt}
+              onRefresh={refetch}
+              notify={showNotification}
+              scopeIds={patchScope}
+              onClearScope={() => setPatchScope(null)}
+              marcas={marcas}
+              setMarcas={setMarcas}
             />
           )}
 
@@ -300,6 +284,7 @@ export default function App() {
             <Details
               selectedAsset={selectedAsset}
               setSelectedAsset={setSelectedAsset}
+              onPatch={() => openPatching([selectedAsset.id])}
             />
           )}
         </div>

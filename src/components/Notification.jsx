@@ -7,7 +7,7 @@ export const Notification = ({ message, type, onClose }) => {
 
   return (
     <div
-      className={`fixed bottom-4 right-4 ${bgColor} text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 animate-bounce-in z-50`}
+      className={`fixed top-4 right-4 ${bgColor} text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 animate-bounce-in z-50`}
     >
       {type === "success" ? (
         <CheckCircle size={20} />

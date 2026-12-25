@@ -6,6 +6,7 @@ export function useAssets(currentUser) {
   const [assets, setAssets] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [updatedAt, setUpdatedAt] = useState(null);
 
   const fetchAssets = useCallback(async (abortController) => {
     if (!currentUser) return;
@@ -41,6 +42,7 @@ export function useAssets(currentUser) {
                 id: v.id,
                 cve: `Plugin ${v.pluginId}`,
                 name: v.vulnName,
+                product: v.productName,
                 severity: v.severity,
                 status: v.EquipoVulnerabilidad?.estado || "Unknown",
                 date: detectada
@@ -56,17 +58,23 @@ export function useAssets(currentUser) {
             })
           : [],
         riskScore: calculateRiskScore(equipo.vulnerabilidades),
+        enCurso: Object.fromEntries(
+          (equipo.enCurso || []).map((t) => [t.producto, t.createdAt])
+        ),
       }));
 
       if (abortController?.signal.aborted) return;
 
       setAssets(formattedAssets);
+      setUpdatedAt(new Date());
       setError(null);
+      return true;
     } catch {
       if (abortController?.signal.aborted) return;
       setError(
         "No se pudo conectar con el servidor. Asegúrate que el backend esté corriendo."
       );
+      return false;
     } finally {
       if (!abortController?.signal.aborted) {
         setIsLoading(false);
@@ -89,5 +97,5 @@ export function useAssets(currentUser) {
     return fetchAssets(controller);
   }, [fetchAssets]);
 
-  return { assets, isLoading, error, setAssets, refetch };
+  return { assets, isLoading, error, updatedAt, setAssets, refetch };
 }
