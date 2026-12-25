@@ -17,43 +17,29 @@ const getAnalistas = async (signal) => {
   return response.data;
 };
 
-const getVulnerabilidades = async (analistaId, signal) => {
-  const response = await axios.get(apiUrl + "vulns/" + analistaId, { signal });
-  return response.data;
-};
-
 const getHistorial = async (analistaId, signal) => {
   const params = analistaId ? `?analistaId=${analistaId}` : "";
   const response = await axios.get(apiUrl + "historial" + params, { signal });
   return response.data;
 };
 
-const parcharVulnerabilidadesMasivo = async (
-  producto,
-  machineNames,
-  patchDate,
-  analistaId
-) => {
-  const response = await axios.patch(apiUrl + "vulns/parchar-masivo", {
-    producto,
-    machineNames,
-    fechaParchado: patchDate || null,
-    analistaId,
-  });
+const tomarEquipos = async ({ producto, analistaId, equipoIds }) => {
+  const response = await axios.post(apiUrl + "parchado/tomar", { producto, analistaId, equipoIds });
   return response.data;
 };
 
-const reportarErroresMasivo = async (
-  producto,
-  machineNames,
-  errorDescription,
-  analistaId
-) => {
-  const response = await axios.patch(apiUrl + "vulns/reportar-error", {
+const devolverEquipos = async ({ producto, analistaId, equipoIds }) => {
+  const response = await axios.post(apiUrl + "parchado/devolver", { producto, analistaId, equipoIds });
+  return response.data;
+};
+
+const registrarResultados = async ({ producto, analistaId, exitosos, errores, fechaParchado }) => {
+  const response = await axios.post(apiUrl + "parchado/resultados", {
     producto,
-    machineNames,
-    mensaje: errorDescription,
     analistaId,
+    exitosos,
+    errores,
+    fechaParchado,
   });
   return response.data;
 };
@@ -62,8 +48,8 @@ export default {
   getEquipos,
   getEquiposAnalista,
   getAnalistas,
-  getVulnerabilidades,
   getHistorial,
-  parcharVulnerabilidadesMasivo,
-  reportarErroresMasivo,
+  tomarEquipos,
+  devolverEquipos,
+  registrarResultados,
 };

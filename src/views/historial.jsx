@@ -1,145 +1,100 @@
-import { useState } from "react";
-import { Clock, ChevronDown, ChevronUp } from "lucide-react";
+import { useEffect, useState } from "react";
+import { copyText } from "../utils/clipboard.js";
+import { equiposTexto, formatDia, num } from "../utils/parchado.js";
+import api from "../data/api.js";
 
-const fmtDate = (iso) => {
-  if (!iso) return "N/A";
-  const [y, m, d] = iso.split("T")[0].split("-");
-  return `${d}-${m}-${y}`;
+const MAX_NOMBRES = 200;
+
+const titularDia = (fecha) =>
+  fecha.toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+const agruparPorDia = (acciones) => {
+  const dias = new Map();
+  acciones.forEach((a) => {
+    const dia = titularDia(new Date(a.createdAt));
+    if (!dias.has(dia)) dias.set(dia, []);
+    dias.get(dia).push(a);
+  });
+  return [...dias];
 };
 
-const fmtDateTime = (iso) => {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "N/A";
-  return d.toLocaleString("es-CL");
-};
+export const Historial = ({ analistaId, avisar }) => {
+  const [acciones, setAcciones] = useState(null);
+  const [fallo, setFallo] = useState(false);
 
-export const Historial = ({ historial, loading, isAnalyst }) => {
-  const [expanded, setExpanded] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    api
+      .getHistorial(analistaId, controller.signal)
+      .then(setAcciones)
+      .catch(() => !controller.signal.aborted && setFallo(true));
+    return () => controller.abort();
+  }, [analistaId]);
+
+  const copiar = async (nombres) => {
+    const ok = await copyText(nombres.join("\n"));
+    avisar(
+      ok
+        ? { message: `Copiado: ${num(nombres.length)} nombres`, type: "success" }
+        : { message: "El navegador no permitió copiar", type: "error" }
+    );
+  };
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden h-full flex flex-col">
-      <div className="p-4 border-b border-gray-200 bg-gray-50">
-        <h2 className="text-lg font-semibold text-gray-800">
-          Historial de Acciones
-        </h2>
-      </div>
-
-      {loading ? (
-        <div className="flex-1 flex items-center justify-center">
-          <p className="text-gray-500">Cargando historial...</p>
-        </div>
-      ) : historial.length === 0 ? (
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-center">
-            <Clock size={48} className="text-gray-200 mx-auto mb-4" />
-            <p className="text-gray-500">Sin acciones registradas.</p>
-          </div>
-        </div>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm whitespace-nowrap">
-            <thead className="bg-gray-50 text-gray-500 font-medium border-b border-gray-200">
-              <tr>
-                <th className="px-6 py-3">Fecha</th>
-                {!isAnalyst && <th className="px-6 py-3">Analista</th>}
-                <th className="px-6 py-3">Tipo</th>
-                <th className="px-6 py-3">Producto</th>
-                <th className="px-6 py-3">Máquinas</th>
-                <th className="px-6 py-3">Detalle</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200">
-              {historial.map((h) => (
-                <>
-                  <tr
-                    key={h.id}
-                    onClick={() =>
-                      setExpanded(expanded === h.id ? null : h.id)
-                    }
-                    className="hover:bg-blue-50 cursor-pointer transition-colors"
-                  >
-                    <td className="px-6 py-3 text-gray-600">
-                      {fmtDateTime(h.createdAt)}
-                    </td>
-                    {!isAnalyst && (
-                      <td className="px-6 py-3 text-gray-700">{h.analista}</td>
-                    )}
-                    <td className="px-6 py-3">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          h.tipo === "parchado"
-                            ? "bg-green-100 text-green-700 border border-green-200"
-                            : "bg-red-100 text-red-700 border border-red-200"
-                        }`}
-                      >
-                        {h.tipo === "parchado"
-                          ? "Parchado"
-                          : "Reporte Error"}
-                      </span>
-                    </td>
-                    <td className="px-6 py-3 text-gray-700">{h.producto}</td>
-                    <td className="px-6 py-3 text-gray-600">
-                      <span className="flex items-center gap-1">
-                        {h.cantidad} equipos
-                        {expanded === h.id ? (
-                          <ChevronUp size={14} />
-                        ) : (
-                          <ChevronDown size={14} />
-                        )}
-                      </span>
-                    </td>
-                    <td className="px-6 py-3 text-gray-500">
-                      {h.tipo === "parchado"
-                        ? h.fechaParchado
-                          ? fmtDate(h.fechaParchado)
-                          : "Hoy"
-                        : h.errorDescripcion
-                        ? h.errorDescripcion.length > 40
-                          ? h.errorDescripcion.substring(0, 40) + "..."
-                          : h.errorDescripcion
-                        : "--"}
-                    </td>
-                  </tr>
-                  {expanded === h.id && (
-                    <tr key={`${h.id}-expanded`} className="bg-gray-50">
-                      <td
-                        colSpan={isAnalyst ? 5 : 6}
-                        className="px-6 py-3"
-                      >
-                        <div className="text-sm">
-                          <p className="font-medium text-gray-700 mb-2">
-                            Máquinas afectadas:
-                          </p>
-                          <div className="flex flex-wrap gap-1">
-                            {h.maquinas.map((m, i) => (
-                              <span
-                                key={i}
-                                className="px-2 py-0.5 bg-white border border-gray-200 rounded text-xs font-mono text-gray-600"
-                              >
-                                {m}
-                              </span>
-                            ))}
-                          </div>
-                          {h.tipo === "reporte_error" && h.errorDescripcion && (
-                            <div className="mt-3">
-                              <p className="font-medium text-gray-700 mb-1">
-                                Descripción:
-                              </p>
-                              <p className="text-gray-600 bg-white p-2 rounded border border-gray-200">
-                                {h.errorDescripcion}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </>
-              ))}
-            </tbody>
-          </table>
-        </div>
+    <>
+      <h1 className="text-3xl font-bold sm:text-4xl">Historial</h1>
+      {fallo && <p className="mt-8 text-lg">No se pudo leer el historial. Vuelve a abrir esta página para reintentar.</p>}
+      {!fallo && !acciones && <p className="mt-8 text-lg">Leyendo historial…</p>}
+      {acciones?.length === 0 && (
+        <p className="mt-8 text-lg">Cuando guardes resultados de un parchado, quedarán registrados aquí.</p>
       )}
-    </div>
+
+      {agruparPorDia(acciones || []).map(([dia, lista]) => (
+        <section key={dia} className="mt-9">
+          <h2 className="border-b-2 border-tinta pb-2 text-lg font-bold first-letter:uppercase">{dia}</h2>
+          <ul className="divide-y divide-linea">
+            {lista.map((a) => {
+              const bien = a.tipo === "parchado";
+              return (
+                <li key={a.id}>
+                  <details>
+                    <summary className="grid cursor-pointer gap-x-6 gap-y-1 px-2 py-4 hover:bg-white md:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1.4fr)]">
+                      <span className="text-tinta-suave">
+                        {new Date(a.createdAt).toLocaleTimeString("es-CL", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          hour12: false,
+                        })}
+                      </span>
+                      <span>
+                        <span className="block text-lg font-semibold">{a.producto}</span>
+                        {!analistaId && <span className="block text-tinta-suave">{a.analista}</span>}
+                      </span>
+                      <span>
+                        <span className={`block font-semibold ${bien ? "text-bien" : "text-fallo"}`}>
+                          {equiposTexto(a.cantidad)} {bien ? "bien" : "con error"}
+                        </span>
+                        <span className="block text-tinta-suave">
+                          {bien ? `Parchados el ${formatDia(a.fechaParchado)}` : a.errorDescripcion}
+                        </span>
+                      </span>
+                    </summary>
+                    <div className="px-2 pb-5 md:pl-[5.5rem]">
+                      <p className="max-w-prose break-words">
+                        {a.maquinas.slice(0, MAX_NOMBRES).join(", ")}
+                        {a.maquinas.length > MAX_NOMBRES && ` y ${num(a.maquinas.length - MAX_NOMBRES)} más`}
+                      </p>
+                      <button onClick={() => copiar(a.maquinas)} className="enlace mt-2">
+                        Copiar nombres
+                      </button>
+                    </div>
+                  </details>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </>
   );
 };

@@ -1,75 +1,38 @@
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
+import { hoyLocal } from "../utils/parchado.js";
 
-export function useFilters(assets, currentUser) {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [showFilters, setShowFilters] = useState(false);
-  const [filters, setFilters] = useState({
-    analyst: "Todos",
-    vulnName: "",
-    minRisk: 0,
-  });
+const INICIALES = { texto: "", producto: "", analista: "", riesgoMinimo: 0, ocultarParchadosHoy: false };
 
-  const isAnalyst = currentUser?.role === "Analyst";
+export function useFilters(assets) {
+  const [filtros, setFiltros] = useState(INICIALES);
 
-  const resetFilters = () => {
-    setFilters({ analyst: "Todos", vulnName: "", minRisk: 0 });
-    setSearchTerm("");
-  };
+  const equipos = useMemo(() => {
+    const texto = filtros.texto.trim().toLowerCase();
+    const producto = filtros.producto.trim().toLowerCase();
+    const hoy = hoyLocal();
 
-  const filteredAssets = useMemo(() => {
-    if (!currentUser) return [];
-
-    const d = new Date();
-    const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-    return assets.filter((asset) => {
-      const matchesSession = isAnalyst
-        ? asset.analyst === currentUser.name
-        : true;
-
-      const matchesSearch =
-        asset.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        asset.ip.includes(searchTerm) ||
-        asset.user.toLowerCase().includes(searchTerm.toLowerCase());
-
-      const matchesAnalystFilter = isAnalyst
-        ? true
-        : filters.analyst === "Todos" || asset.analyst === filters.analyst;
-
-      const matchesVulnName =
-        filters.vulnName === "" ||
-        asset.vulnerabilities.some((v) => {
-          const nameMatch = v.name
-            .toLowerCase()
-            .includes(filters.vulnName.toLowerCase());
-
-          if (filters.todayDate && nameMatch) {
-            return v.lastPatched !== todayStr;
-          }
-
-          return nameMatch;
-        });
-
-      const matchesRisk = asset.riskScore >= filters.minRisk;
-
+    return assets.filter((a) => {
+      const coincideTexto = [a.name, a.ip, a.user].some((t) => (t || "").toLowerCase().includes(texto));
+      const coincideProducto =
+        (!producto && !filtros.ocultarParchadosHoy) ||
+        a.vulnerabilities.some(
+          (v) =>
+            `${v.product} ${v.name}`.toLowerCase().includes(producto) &&
+            !(filtros.ocultarParchadosHoy && v.lastPatched === hoy)
+        );
       return (
-        matchesSession &&
-        matchesSearch &&
-        matchesAnalystFilter &&
-        matchesVulnName &&
-        matchesRisk
+        coincideTexto &&
+        coincideProducto &&
+        (!filtros.analista || a.analyst === filtros.analista) &&
+        a.riskScore >= filtros.riesgoMinimo
       );
     });
-  }, [assets, searchTerm, filters, currentUser, isAnalyst]);
+  }, [assets, filtros]);
 
   return {
-    searchTerm,
-    setSearchTerm,
-    filters,
-    setFilters,
-    showFilters,
-    setShowFilters,
-    filteredAssets,
-    resetFilters,
+    equipos,
+    filtros,
+    cambiarFiltro: (cambio) => setFiltros((prev) => ({ ...prev, ...cambio })),
+    limpiarFiltros: () => setFiltros(INICIALES),
   };
 }
