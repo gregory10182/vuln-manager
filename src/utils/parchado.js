@@ -87,26 +87,62 @@ export function contarEstados(equipos) {
 
 export const estaListo = (conteo) => conteo[PATCH_STATE.PATCHED] === conteo.total;
 
-// Reconoce una lista pegada (nombres, nombres con dominio o IPs) contra los equipos dados.
-export function reconocerEquipos(texto, equipos) {
+// Busca equipos por nombre, nombre con dominio o IP, sin distinguir mayúsculas.
+const crearBuscador = (equipos) => {
   const porClave = new Map();
   equipos.forEach((e) => {
     [e.name, e.ip].filter(Boolean).forEach((clave) => {
       const k = clave.toLowerCase();
-      porClave.set(k, [...(porClave.get(k) || []), e.id]);
+      if (!porClave.has(k)) porClave.set(k, []);
+      porClave.get(k).push(e);
     });
   });
 
-  const ids = new Set();
-  const desconocidos = [];
-  const entradas = new Set(texto.split(/[\s,;]+/).filter(Boolean));
-  entradas.forEach((entrada) => {
+  return (entrada) => {
     const clave = entrada.toLowerCase();
     const encontrados = porClave.get(clave) || porClave.get(clave.split(".")[0]);
     // Una IP repetida en dos equipos es ambigua: mejor avisar que marcar el equivocado.
-    if (encontrados?.length === 1) ids.add(encontrados[0]);
-    else desconocidos.push(entrada);
+    return encontrados?.length === 1 ? encontrados[0] : null;
+  };
+};
+
+const separar = (texto) => texto.split(/[\s,;]+/).filter(Boolean);
+
+// Lee las listas pegadas de equipos que respondieron bien y con error. En la de errores,
+// una línea con tabulación (dos columnas de una planilla) trae el equipo y su motivo.
+export function interpretarResultados({ textoBien, textoError, equipos }) {
+  const buscar = crearBuscador(equipos);
+  const desconocidos = new Set();
+  const errores = new Map();
+  const bien = new Map();
+  const repetidos = new Map();
+
+  const agregarError = (entrada, mensaje) => {
+    const equipo = buscar(entrada);
+    if (!equipo) desconocidos.add(entrada);
+    else if (!errores.get(equipo.id)) errores.set(equipo.id, mensaje);
+  };
+
+  textoError.split(/\r?\n/).forEach((linea) => {
+    const [primera, ...resto] = linea.split("\t").map((c) => c.trim());
+    if (resto.length > 0) {
+      if (primera) agregarError(primera, resto.filter(Boolean).join(" "));
+    } else {
+      separar(linea).forEach((entrada) => agregarError(entrada, ""));
+    }
   });
 
-  return { ids: [...ids], desconocidos };
+  separar(textoBien).forEach((entrada) => {
+    const equipo = buscar(entrada);
+    if (!equipo) desconocidos.add(entrada);
+    else if (errores.has(equipo.id)) repetidos.set(equipo.id, equipo.name);
+    else bien.set(equipo.id, equipo.name);
+  });
+
+  return {
+    bien: [...bien.keys()],
+    errores: [...errores].map(([equipoId, mensaje]) => ({ equipoId, mensaje })),
+    desconocidos: [...desconocidos],
+    repetidos: [...repetidos.values()],
+  };
 }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowLeft, Check, ClipboardList, Copy, Loader2, Undo2, X } from "lucide-react";
 import { StatusBadge } from "./StatusBadge.jsx";
-import { PasteErrors } from "./PasteErrors.jsx";
+import { PasteResults } from "./PasteResults.jsx";
 import { MOTIVOS_ERROR, PATCH_STATE } from "../data/constants.js";
 import { formatDia, hoyLocal } from "../utils/parchado.js";
 
@@ -11,6 +11,9 @@ const PESTANAS = [
   { estado: PATCH_STATE.ERROR, label: "Con error", vacio: "Ningún equipo con error." },
   { estado: PATCH_STATE.PATCHED, label: "Parchados hoy", vacio: "Aún no hay equipos parchados hoy." },
 ];
+
+// Con miles de equipos, dibujar todas las filas congela la página. Las acciones usan la lista completa.
+const FILAS_POR_PAGINA = 100;
 
 const plural = (n) => `${n} equipo${n === 1 ? "" : "s"}`;
 
@@ -56,6 +59,7 @@ export const ProductDetail = ({
   const [seleccion, setSeleccion] = useState(new Set());
   const [pegando, setPegando] = useState(false);
   const [fecha, setFecha] = useState("");
+  const [filasVisibles, setFilasVisibles] = useState(FILAS_POR_PAGINA);
 
   const equipos = producto.equipos.filter((e) => e.estado === pestana);
   const seleccionados = equipos.filter((e) => seleccion.has(e.id));
@@ -70,6 +74,7 @@ export const ProductDetail = ({
     setPestana(estado);
     setSeleccion(new Set());
     setPegando(false);
+    setFilasVisibles(FILAS_POR_PAGINA);
   };
 
   const alternar = (id) => {
@@ -108,6 +113,11 @@ export const ProductDetail = ({
     }
   };
 
+  const guardarPegados = async (resultados) => {
+    if (!(await onGuardar(resultados))) return;
+    cambiarPestana(resultados.errores.length > 0 ? PATCH_STATE.ERROR : PATCH_STATE.PATCHED);
+  };
+
   return (
     <div className="flex flex-col h-full min-h-0">
       <div className="p-4 border-b border-gray-200">
@@ -124,6 +134,15 @@ export const ProductDetail = ({
             {producto.kbs.length > 0 && `${producto.kbs.join(", ")} · `}
             {producto.diasAbierto} días abierta en el equipo más antiguo
           </span>
+          {!soloLectura && (
+            <button
+              onClick={() => setPegando(!pegando)}
+              aria-expanded={pegando}
+              className={`${botonSecundario} sm:ml-auto`}
+            >
+              <ClipboardList size={16} /> Pegar resultados
+            </button>
+          )}
         </div>
       </div>
 
@@ -152,13 +171,21 @@ export const ProductDetail = ({
         ))}
       </div>
 
-      {equipos.length === 0 ? (
+      {pegando ? (
+        <PasteResults
+          equipos={producto.equipos}
+          ocupado={ocupado}
+          onGuardar={guardarPegados}
+          onCopy={onCopy}
+          onClose={() => setPegando(false)}
+        />
+      ) : equipos.length === 0 ? (
         <p className="p-12 text-center text-gray-500 text-sm">
           {PESTANAS.find((p) => p.estado === pestana).vacio}
         </p>
       ) : (
         <>
-          <div className="p-4 space-y-3 border-b border-gray-100">
+          <div className="p-4 border-b border-gray-100">
             <div className="flex flex-wrap gap-2">
               {sePuedeTomar && !soloLectura && (
                 <button onClick={tomar} disabled={ocupado} className={botonPrimario}>
@@ -166,20 +193,13 @@ export const ProductDetail = ({
                   Tomar {plural(objetivo.length)} y copiar nombres
                 </button>
               )}
-              {conResultado && (
-                <>
-                  {sinMarcar.length > 0 && (
-                    <button
-                      onClick={() => marcar(sinMarcar.map((e) => e.id), { ok: true, mensaje: "" })}
-                      className={botonSecundario}
-                    >
-                      <Check size={16} /> Marcar el resto ({sinMarcar.length}) como bien
-                    </button>
-                  )}
-                  <button onClick={() => setPegando(!pegando)} aria-expanded={pegando} className={botonSecundario}>
-                    <ClipboardList size={16} /> Pegar los que fallaron
-                  </button>
-                </>
+              {conResultado && sinMarcar.length > 0 && (
+                <button
+                  onClick={() => marcar(sinMarcar.map((e) => e.id), { ok: true, mensaje: "" })}
+                  className={botonSecundario}
+                >
+                  <Check size={16} /> Marcar el resto ({sinMarcar.length}) como bien
+                </button>
               )}
               <button onClick={() => onCopy(objetivo.map((e) => e.name), "nombres")} className={botonSecundario}>
                 Copiar nombres
@@ -196,18 +216,6 @@ export const ProductDetail = ({
           </div>
 
           <div className="flex-1 overflow-auto">
-            {pegando && (
-              <div className="p-4">
-                <PasteErrors
-                  equipos={equipos}
-                  onClose={() => setPegando(false)}
-                  onApply={(ids, mensaje) => {
-                    marcar(ids, { ok: false, mensaje });
-                    setPegando(false);
-                  }}
-                />
-              </div>
-            )}
             <table className="w-full text-left text-sm">
               <thead className="bg-gray-50 text-gray-500 font-medium sticky top-0 z-10">
                 <tr>
@@ -235,7 +243,7 @@ export const ProductDetail = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {equipos.map((e) => {
+                {equipos.slice(0, filasVisibles).map((e) => {
                   const marca = marcas[e.id];
                   return (
                     <tr key={e.id} className="align-top hover:bg-gray-50">
@@ -308,6 +316,17 @@ export const ProductDetail = ({
                 })}
               </tbody>
             </table>
+            {equipos.length > filasVisibles && (
+              <div className="p-4 text-center text-sm text-gray-600">
+                Mostrando {filasVisibles} de {equipos.length}. Los botones de arriba usan la lista completa.
+                <button
+                  onClick={() => setFilasVisibles(filasVisibles + FILAS_POR_PAGINA)}
+                  className="ml-2 font-medium text-blue-700 hover:underline"
+                >
+                  Mostrar más
+                </button>
+              </div>
+            )}
           </div>
 
           {conResultado && (
